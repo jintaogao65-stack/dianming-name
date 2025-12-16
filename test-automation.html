@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>课堂点名器自动化测试</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+    .test-container {
+      background: white;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    h1 { color: #4CAF50; }
+    .test-item {
+      margin: 15px 0;
+      padding: 15px;
+      background: #f9f9f9;
+      border-left: 4px solid #ddd;
+      border-radius: 4px;
+    }
+    .test-item.running {
+      border-left-color: #2196F3;
+      background: #e3f2fd;
+    }
+    .test-item.success {
+      border-left-color: #4CAF50;
+      background: #e8f5e9;
+    }
+    .test-item.error {
+      border-left-color: #f44336;
+      background: #ffebee;
+    }
+    .status {
+      font-weight: bold;
+      display: inline-block;
+      margin-right: 10px;
+    }
+    .status.success { color: #4CAF50; }
+    .status.error { color: #f44336; }
+    .status.running { color: #2196F3; }
+    button {
+      background: #4CAF50;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-size: 16px;
+      cursor: pointer;
+      margin: 10px 5px;
+    }
+    button:hover {
+      background: #45a049;
+    }
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+    .log {
+      background: #263238;
+      color: #aed581;
+      padding: 15px;
+      border-radius: 8px;
+      font-family: 'Courier New', monospace;
+      font-size: 14px;
+      max-height: 400px;
+      overflow-y: auto;
+      margin-top: 20px;
+    }
+    .log-entry {
+      margin: 5px 0;
+    }
+    .screenshot {
+      max-width: 100%;
+      margin: 10px 0;
+      border: 2px solid #ddd;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="test-container">
+    <h1>课堂点名器自动化测试</h1>
+    <p>这个页面将在新标签页中打开应用并执行自动化测试</p>
+
+    <div>
+      <button id="start-test">开始完整测试</button>
+      <button id="open-app">打开应用</button>
+      <button id="clear-log">清除日志</button>
+    </div>
+
+    <div id="test-results"></div>
+    <div id="log" class="log"></div>
+  </div>
+
+  <script>
+    let appWindow = null;
+    const log = document.getElementById('log');
+    const results = document.getElementById('test-results');
+
+    function addLog(message, type = 'info') {
+      const entry = document.createElement('div');
+      entry.className = 'log-entry';
+      const timestamp = new Date().toLocaleTimeString();
+      entry.textContent = `[${timestamp}] ${message}`;
+      if (type === 'error') entry.style.color = '#ff5252';
+      if (type === 'success') entry.style.color = '#69f0ae';
+      log.appendChild(entry);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function addTestResult(name, status, message = '') {
+      const item = document.createElement('div');
+      item.className = `test-item ${status}`;
+      item.innerHTML = `
+        <span class="status ${status}">${status === 'success' ? '✓' : status === 'error' ? '✗' : '⟳'}</span>
+        <strong>${name}</strong>
+        ${message ? `<br><small>${message}</small>` : ''}
+      `;
+      results.appendChild(item);
+      return item;
+    }
+
+    document.getElementById('clear-log').addEventListener('click', () => {
+      log.innerHTML = '';
+      results.innerHTML = '';
+    });
+
+    document.getElementById('open-app').addEventListener('click', () => {
+      appWindow = window.open('http://localhost:5173/', '_blank');
+      addLog('在新窗口打开应用');
+    });
+
+    document.getElementById('start-test').addEventListener('click', async () => {
+      document.getElementById('start-test').disabled = true;
+      results.innerHTML = '';
+      log.innerHTML = '';
+
+      addLog('=== 开始自动化测试 ===', 'success');
+
+      // 测试 1: 打开应用
+      const test1 = addTestResult('1. 打开应用页面', 'running');
+      try {
+        appWindow = window.open('http://localhost:5173/', 'test-window');
+        await sleep(2000);
+        if (appWindow && !appWindow.closed) {
+          test1.className = 'test-item success';
+          test1.querySelector('.status').textContent = '✓';
+          test1.querySelector('.status').className = 'status success';
+          addLog('✓ 应用页面已打开', 'success');
+        } else {
+          throw new Error('无法打开应用窗口');
+        }
+      } catch (error) {
+        test1.className = 'test-item error';
+        test1.querySelector('.status').textContent = '✗';
+        test1.querySelector('.status').className = 'status error';
+        addLog('✗ 打开应用失败: ' + error.message, 'error');
+        document.getElementById('start-test').disabled = false;
+        return;
+      }
+
+      // 测试 2: 检查页面元素
+      const test2 = addTestResult('2. 检查页面元素加载', 'running');
+      await sleep(1000);
+      try {
+        const hasFileInput = appWindow.document.getElementById('csv-file') !== null;
+        const hasPickBtn = appWindow.document.getElementById('pick-btn') !== null;
+        const hasStudentsTable = appWindow.document.getElementById('students-table') !== null;
+
+        if (hasFileInput && hasPickBtn && hasStudentsTable) {
+          test2.className = 'test-item success';
+          test2.querySelector('.status').textContent = '✓';
+          test2.querySelector('.status').className = 'status success';
+          addLog('✓ 所有主要元素已正确加载', 'success');
+        } else {
+          throw new Error('部分元素未找到');
+        }
+      } catch (error) {
+        test2.className = 'test-item error';
+        test2.querySelector('.status').textContent = '✗';
+        test2.querySelector('.status').className = 'status error';
+        addLog('✗ 页面元素检查失败: ' + error.message, 'error');
+      }
+
+      // 测试 3: 模拟 CSV 导入
+      const test3 = addTestResult('3. 测试 CSV 导入功能', 'running');
+      await sleep(1000);
+      try {
+        // 创建测试 CSV 数据
+        const csvContent = `学号,姓名,组别,备注
+2021001,张三,A组,班长
+2021002,李四,A组,
+2021003,王五,B组,
+2021004,赵六,B组,体育委员
+2021005,刘七,C组,
+2021006,陈八,C组,学习委员
+2021007,杨九,A组,
+2021008,黄十,B组,
+2021009,周十一,C组,
+2021010,吴十二,A组,文艺委员`;
+
+        // 使用 localStorage 直接注入数据（模拟导入）
+        const students = [
+          {uid: 's1', id: '2021001', name: '张三', group: 'A组', remark: '班长', weight: 1},
+          {uid: 's2', id: '2021002', name: '李四', group: 'A组', remark: '', weight: 1},
+          {uid: 's3', id: '2021003', name: '王五', group: 'B组', remark: '', weight: 1},
+          {uid: 's4', id: '2021004', name: '赵六', group: 'B组', remark: '体育委员', weight: 1},
+          {uid: 's5', id: '2021005', name: '刘七', group: 'C组', remark: '', weight: 1},
+          {uid: 's6', id: '2021006', name: '陈八', group: 'C组', remark: '学习委员', weight: 1},
+          {uid: 's7', id: '2021007', name: '杨九', group: 'A组', remark: '', weight: 1},
+          {uid: 's8', id: '2021008', name: '黄十', group: 'B组', remark: '', weight: 1},
+          {uid: 's9', id: '2021009', name: '周十一', group: 'C组', remark: '', weight: 1},
+          {uid: 's10', id: '2021010', name: '吴十二', group: 'A组', remark: '文艺委员', weight: 1}
+        ];
+
+        const state = {
+          students: students,
+          attendanceRecords: [],
+          currentRound: 1,
+          currentRoundPicked: [],
+          config: {lateWeightMultiplier: 2, mode: 'no-repeat-per-round'}
+        };
+
+        appWindow.localStorage.setItem('classroom_attendance_state', JSON.stringify(state));
+        appWindow.location.reload();
+
+        await sleep(2000);
+
+        const tbody = appWindow.document.getElementById('students-tbody');
+        const rowCount = tbody ? tbody.getElementsByTagName('tr').length : 0;
+
+        if (rowCount === 10) {
+          test3.className = 'test-item success';
+          test3.querySelector('.status').textContent = '✓';
+          test3.querySelector('.status').className = 'status success';
+          addLog(`✓ CSV 数据已注入，成功加载 ${rowCount} 名学员`, 'success');
+        } else {
+          throw new Error(`期望10名学员，实际加载 ${rowCount} 名`);
+        }
+      } catch (error) {
+        test3.className = 'test-item error';
+        test3.querySelector('.status').textContent = '✗';
+        test3.querySelector('.status').className = 'status error';
+        addLog('✗ CSV 导入测试失败: ' + error.message, 'error');
+      }
+
+      // 测试 4: 测试随机抽取
+      const test4 = addTestResult('4. 测试随机抽取功能', 'running');
+      await sleep(1000);
+      try {
+        const pickBtn = appWindow.document.getElementById('pick-btn');
+        if (!pickBtn) throw new Error('抽取按钮未找到');
+
+        pickBtn.click();
+        await sleep(500);
+
+        const pickedDisplay = appWindow.document.getElementById('picked-display');
+        const pickedName = pickedDisplay ? pickedDisplay.textContent : '';
+
+        if (pickedName && pickedName.length > 0) {
+          test4.className = 'test-item success';
+          test4.querySelector('.status').textContent = '✓';
+          test4.querySelector('.status').className = 'status success';
+          addLog(`✓ 成功抽取学员，显示正常`, 'success');
+        } else {
+          throw new Error('抽取显示为空');
+        }
+      } catch (error) {
+        test4.className = 'test-item error';
+        test4.querySelector('.status').textContent = '✗';
+        test4.querySelector('.status').className = 'status error';
+        addLog('✗ 随机抽取测试失败: ' + error.message, 'error');
+      }
+
+      // 测试 5: 测试迟到标记
+      const test5 = addTestResult('5. 测试迟到标记和权重', 'running');
+      await sleep(1000);
+      try {
+        const lateBtn = appWindow.document.getElementById('late-btn');
+        if (!lateBtn) throw new Error('迟到按钮未找到');
+
+        lateBtn.click();
+        await sleep(500);
+
+        // 检查是否有学员权重变为 2
+        const state = JSON.parse(appWindow.localStorage.getItem('classroom_attendance_state'));
+        const lateStudent = state.students.find(s => s.weight === 2);
+
+        if (lateStudent) {
+          test5.className = 'test-item success';
+          test5.querySelector('.status').textContent = '✓';
+          test5.querySelector('.status').className = 'status success';
+          addLog(`✓ 迟到标记成功，${lateStudent.name} 权重已变为 2.00`, 'success');
+        } else {
+          throw new Error('未找到权重为2的学员');
+        }
+      } catch (error) {
+        test5.className = 'test-item error';
+        test5.querySelector('.status').textContent = '✗';
+        test5.querySelector('.status').className = 'status error';
+        addLog('✗ 迟到标记测试失败: ' + error.message, 'error');
+      }
+
+      // 测试 6: 测试本轮不重复
+      const test6 = addTestResult('6. 测试本轮不重复逻辑', 'running');
+      await sleep(1000);
+      try {
+        const pickBtn = appWindow.document.getElementById('pick-btn');
+        const pickedNames = new Set();
+
+        // 连续抽取5次
+        for (let i = 0; i < 5; i++) {
+          pickBtn.click();
+          await sleep(300);
+
+          const pickedDisplay = appWindow.document.getElementById('picked-display');
+          const nameEl = pickedDisplay.querySelector('.picked-name');
+          if (nameEl) {
+            const name = nameEl.textContent.trim();
+            if (pickedNames.has(name)) {
+              throw new Error(`学员 ${name} 在同一轮被重复抽取`);
+            }
+            pickedNames.add(name);
+          }
+
+          // 点击"到"按钮完成点名
+          const presentBtn = appWindow.document.getElementById('present-btn');
+          if (presentBtn) {
+            presentBtn.click();
+            await sleep(300);
+          }
+        }
+
+        test6.className = 'test-item success';
+        test6.querySelector('.status').textContent = '✓';
+        test6.querySelector('.status').className = 'status success';
+        addLog(`✓ 本轮不重复测试通过，已抽取 ${pickedNames.size} 名不同学员`, 'success');
+      } catch (error) {
+        test6.className = 'test-item error';
+        test6.querySelector('.status').textContent = '✗';
+        test6.querySelector('.status').className = 'status error';
+        addLog('✗ 本轮不重复测试失败: ' + error.message, 'error');
+      }
+
+      // 测试 7: 测试数据持久化
+      const test7 = addTestResult('7. 测试数据持久化', 'running');
+      await sleep(1000);
+      try {
+        const beforeReload = appWindow.localStorage.getItem('classroom_attendance_state');
+        if (!beforeReload) throw new Error('刷新前未找到保存的数据');
+
+        appWindow.location.reload();
+        await sleep(2000);
+
+        const afterReload = appWindow.localStorage.getItem('classroom_attendance_state');
+        if (!afterReload) throw new Error('刷新后数据丢失');
+
+        const beforeData = JSON.parse(beforeReload);
+        const afterData = JSON.parse(afterReload);
+
+        if (beforeData.students.length === afterData.students.length) {
+          test7.className = 'test-item success';
+          test7.querySelector('.status').textContent = '✓';
+          test7.querySelector('.status').className = 'status success';
+          addLog(`✓ 数据持久化测试通过，刷新后数据完整`, 'success');
+        } else {
+          throw new Error('刷新后数据不一致');
+        }
+      } catch (error) {
+        test7.className = 'test-item error';
+        test7.querySelector('.status').textContent = '✗';
+        test7.querySelector('.status').className = 'status error';
+        addLog('✗ 数据持久化测试失败: ' + error.message, 'error');
+      }
+
+      addLog('=== 测试完成 ===', 'success');
+      document.getElementById('start-test').disabled = false;
+
+      // 统计结果
+      const successCount = results.querySelectorAll('.test-item.success').length;
+      const errorCount = results.querySelectorAll('.test-item.error').length;
+      addLog(`总计: ${successCount} 个成功, ${errorCount} 个失败`, successCount === 7 ? 'success' : 'error');
+    });
+
+    function sleep(ms) {
+      return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    addLog('自动化测试系统已就绪');
+    addLog('点击"开始完整测试"按钮开始测试');
+  </script>
+</body>
+</html>

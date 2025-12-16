@@ -1,0 +1,23 @@
+我想做一个课堂点名器，或者是说叫做签到系统，需要的功能列表：
+  1. 支持csv导入名单
+  2. 需要记忆每次点到记录，如果是迟到也是需要记录
+  3. 如果有迟到等记录需要加重点到姓名出现的概率
+  4. 可以导出记录csv等，根据时间参数
+  5. 使用酷炫地球3d旋转动画效果来
+
+技术选型：目前使用html/css/javascript实现，存储使用localstorage 或者 indexedDB
+
+
+
+
+@names.csv 这是测试数据，可以使用 chrome dev tools 进行测试所有功能，保证功能都是可以正常运行，如果有错误，可以进行修复问题，然后再次验证，直到所有问题都得到解决
+
+
+https://github.com/ChromeDevTools/chrome-devtools-MCP
+
+根据这个网页内容，我要在Claude
+Code种安装这个MCP，帮我安装，并验证是否成功
+
+注意：MCP配置保存到此项目目录下的 .mcp.json 文件
+1. windows 需要 'cmd /c' 来执行命令，注意命令是 cmd， /c 是参数，包括后面的 -y 以及 npx 的等都是参数
+2. mac 系统就是按照 linux 的 npx 命令执行就行
